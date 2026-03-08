@@ -101,3 +101,20 @@ describe('DELETE /api/tasks/:id', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('global error handler', () => {
+  it('returns 404 with a message for AppError', async () => {
+    const res = await request(app).get('/api/tasks/99');
+    expect(res.status).toBe(404);
+    expect(res.body).toHaveProperty('message', 'Task not found');
+  });
+
+  it('returns 500 for unexpected errors', async () => {
+    jest.spyOn(taskRepository, 'findAll').mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    const res = await request(app).get('/api/tasks');
+    expect(res.status).toBe(500);
+    expect(res.body).toHaveProperty('message', 'Internal server error');
+  });
+});

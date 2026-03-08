@@ -1,6 +1,7 @@
 // src/app.ts
 import express, { Application, Request, Response } from 'express';
 import taskRoutes from './routes/task.routes';
+import { errorHandler } from './middleware/errorHandler';
 
 const app: Application = express();
 
@@ -12,5 +13,8 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 app.use('/api/tasks', taskRoutes);
+
+// Must be registered after all routes — Express identifies error middleware by its 4 arguments
+app.use(errorHandler);
 
 export default app;
