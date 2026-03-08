@@ -7,8 +7,3 @@ export interface Task {
   status: TaskStatus;
   createdAt: Date;
 }
-
-export type CreateTaskDto = Pick<Task, 'title' | 'description'> &
-  Partial<Pick<Task, 'status'>>;
-
-export type UpdateTaskDto = Partial<Pick<Task, 'title' | 'description' | 'status'>>;

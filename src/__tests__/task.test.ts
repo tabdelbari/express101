@@ -44,9 +44,32 @@ describe('POST /api/tasks', () => {
     expect(res.body.status).toBe('todo');
   });
 
-  it('returns 400 when title is missing', async () => {
+  it('accepts an explicit status', async () => {
+    const res = await request(app)
+      .post('/api/tasks')
+      .send({ title: 'T', description: 'D', status: 'in_progress' });
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe('in_progress');
+  });
+
+  it('returns 400 with field errors when title is missing', async () => {
     const res = await request(app).post('/api/tasks').send({ description: 'No title' });
     expect(res.status).toBe(400);
+    expect(res.body.errors).toHaveProperty('title');
+  });
+
+  it('returns 400 when description is missing', async () => {
+    const res = await request(app).post('/api/tasks').send({ title: 'No desc' });
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toHaveProperty('description');
+  });
+
+  it('returns 400 for an invalid status value', async () => {
+    const res = await request(app)
+      .post('/api/tasks')
+      .send({ title: 'T', description: 'D', status: 'invalid' });
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toHaveProperty('status');
   });
 });
 

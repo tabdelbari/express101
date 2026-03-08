@@ -1,4 +1,5 @@
-import { Task, CreateTaskDto, UpdateTaskDto } from '../models/task.model';
+import { Task } from '../models/task.model';
+import { CreateTaskDto, UpdateTaskDto } from '../schemas/task.schema';
 
 // In-memory store — will be replaced by a real DB in a later step
 const store = new Map<number, Task>();
