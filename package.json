@@ -29,11 +29,13 @@
   "description": "Simple Express.js server with TypeScript",
   "dependencies": {
     "express": "^5.2.1",
+    "morgan": "^1.10.1",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
+    "@types/morgan": "^1.9.10",
     "@types/node": "^25.3.5",
     "@types/supertest": "^7.2.0",
     "@typescript-eslint/eslint-plugin": "^8.56.1",

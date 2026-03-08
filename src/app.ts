@@ -1,10 +1,18 @@
 // src/app.ts
 import express, { Application, Request, Response } from 'express';
+import morgan from 'morgan';
 import taskRoutes from './routes/task.routes';
+import { requestId } from './middleware/requestId';
 import { errorHandler } from './middleware/errorHandler';
 
 const app: Application = express();
 
+// Request lifecycle middleware — order matters:
+// 1. Assign a request ID before anything else so it can be logged
+// 2. Log the request
+// 3. Parse the body
+app.use(requestId);
+app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
