@@ -1,6 +1,7 @@
 // src/app.ts
 import express, { Application, Request, Response } from 'express';
 import morgan from 'morgan';
+import authRoutes from './routes/auth.routes';
 import taskRoutes from './routes/task.routes';
 import { requestId } from './middleware/requestId';
 import { errorHandler } from './middleware/errorHandler';
@@ -20,6 +21,7 @@ app.get('/', (req: Request, res: Response) => {
   res.json({ message: 'Task Manager API' });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 
 // Must be registered after all routes — Express identifies error middleware by its 4 arguments

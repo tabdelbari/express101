@@ -8,8 +8,13 @@ import {
 } from '../controllers/task.controller';
 import { validate } from '../middleware/validate';
 import { createTaskSchema, updateTaskSchema } from '../schemas/task.schema';
+import { authenticate } from '../middleware/authenticate';
 
 const router = Router();
+
+// authenticate applied at router level — protects all task routes uniformly.
+// Spring equivalent: httpSecurity.requestMatchers("/api/tasks/**").authenticated()
+router.use(authenticate);
 
 router.get('/', getTasks);
 router.get('/:id', getTaskById);
