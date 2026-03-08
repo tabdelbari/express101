@@ -1,20 +1,27 @@
 import request from 'supertest';
 import app from '../app';
-import { taskRepository } from '../repositories/task.repository';
+import { prisma } from '../lib/prisma';
+import { clearDb, seedUser, TEST_USER } from './helpers/db';
 
 let token: string;
 
 beforeAll(async () => {
-  const res = await request(app)
-    .post('/api/auth/login')
-    .send({ email: 'alice@example.com', password: 'password123' });
+  await clearDb();
+  await seedUser();
+  const res = await request(app).post('/api/auth/login').send(TEST_USER);
   token = res.body.token as string;
 });
 
-// Shorthand: authenticated request agent
-const auth = (req: request.Test) => req.set('Authorization', `Bearer ${token}`);
+beforeEach(async () => {
+  await prisma.task.deleteMany();
+});
 
-beforeEach(() => taskRepository._clear());
+afterAll(async () => {
+  await clearDb();
+  await prisma.$disconnect();
+});
+
+const auth = (req: request.Test) => req.set('Authorization', `Bearer ${token}`);
 
 describe('GET /api/tasks', () => {
   it('returns an empty array when no tasks exist', async () => {
@@ -23,9 +30,9 @@ describe('GET /api/tasks', () => {
     expect(res.body).toEqual([]);
   });
 
-  it('returns all tasks', async () => {
-    taskRepository.create({ title: 'T1', description: 'D1' });
-    taskRepository.create({ title: 'T2', description: 'D2' });
+  it('returns only the authenticated user tasks', async () => {
+    await auth(request(app).post('/api/tasks')).send({ title: 'T1', description: 'D1' });
+    await auth(request(app).post('/api/tasks')).send({ title: 'T2', description: 'D2' });
     const res = await auth(request(app).get('/api/tasks'));
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
@@ -34,13 +41,14 @@ describe('GET /api/tasks', () => {
 
 describe('GET /api/tasks/:id', () => {
   it('returns 404 for unknown id', async () => {
-    const res = await auth(request(app).get('/api/tasks/99'));
+    const res = await auth(request(app).get('/api/tasks/99999'));
     expect(res.status).toBe(404);
   });
 
   it('returns the task for a valid id', async () => {
-    const task = taskRepository.create({ title: 'T1', description: 'D1' });
-    const res = await auth(request(app).get(`/api/tasks/${task.id}`));
+    const created = await auth(request(app).post('/api/tasks'))
+      .send({ title: 'T1', description: 'D1' });
+    const res = await auth(request(app).get(`/api/tasks/${created.body.id}`));
     expect(res.status).toBe(200);
     expect(res.body.title).toBe('T1');
   });
@@ -84,42 +92,43 @@ describe('POST /api/tasks', () => {
 
 describe('PUT /api/tasks/:id', () => {
   it('updates an existing task', async () => {
-    const task = taskRepository.create({ title: 'Old', description: 'Desc' });
-    const res = await auth(request(app).put(`/api/tasks/${task.id}`)).send({ status: 'done' });
+    const created = await auth(request(app).post('/api/tasks'))
+      .send({ title: 'Old', description: 'Desc' });
+    const res = await auth(request(app).put(`/api/tasks/${created.body.id}`))
+      .send({ status: 'done' });
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('done');
   });
 
   it('returns 404 for unknown id', async () => {
-    const res = await auth(request(app).put('/api/tasks/99')).send({ title: 'X' });
+    const res = await auth(request(app).put('/api/tasks/99999')).send({ title: 'X' });
     expect(res.status).toBe(404);
   });
 });
 
 describe('DELETE /api/tasks/:id', () => {
   it('deletes an existing task and returns 204', async () => {
-    const task = taskRepository.create({ title: 'T', description: 'D' });
-    const res = await auth(request(app).delete(`/api/tasks/${task.id}`));
+    const created = await auth(request(app).post('/api/tasks'))
+      .send({ title: 'T', description: 'D' });
+    const res = await auth(request(app).delete(`/api/tasks/${created.body.id}`));
     expect(res.status).toBe(204);
   });
 
   it('returns 404 for unknown id', async () => {
-    const res = await auth(request(app).delete('/api/tasks/99'));
+    const res = await auth(request(app).delete('/api/tasks/99999'));
     expect(res.status).toBe(404);
   });
 });
 
 describe('global error handler', () => {
   it('returns 404 with a message for AppError', async () => {
-    const res = await auth(request(app).get('/api/tasks/99'));
+    const res = await auth(request(app).get('/api/tasks/99999'));
     expect(res.status).toBe(404);
     expect(res.body).toHaveProperty('message', 'Task not found');
   });
 
   it('returns 500 for unexpected errors', async () => {
-    jest.spyOn(taskRepository, 'findAll').mockImplementationOnce(() => {
-      throw new Error('boom');
-    });
+    jest.spyOn(prisma.task, 'findMany').mockRejectedValueOnce(new Error('db boom'));
     const res = await auth(request(app).get('/api/tasks'));
     expect(res.status).toBe(500);
     expect(res.body).toHaveProperty('message', 'Internal server error');

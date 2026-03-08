@@ -1,22 +1,38 @@
 import request from 'supertest';
 import app from '../app';
-import { taskRepository } from '../repositories/task.repository';
+import { prisma } from '../lib/prisma';
+import { clearDb, seedUser, TEST_USER } from './helpers/db';
 
-// Helper — logs in and returns a Bearer token
-async function getToken(): Promise<string> {
-  const res = await request(app)
-    .post('/api/auth/login')
-    .send({ email: 'alice@example.com', password: 'password123' });
-  return res.body.token as string;
-}
+beforeAll(async () => {
+  await clearDb();
+  await seedUser();
+});
 
-beforeEach(() => taskRepository._clear());
+afterAll(async () => {
+  await clearDb();
+  await prisma.$disconnect();
+});
+
+describe('POST /api/auth/register', () => {
+  it('creates a new user and returns a token', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'bob@example.com', password: 'secret123' });
+    expect(res.status).toBe(201);
+    expect(res.body.token).toBeDefined();
+  });
+
+  it('returns 409 if email is already in use', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: TEST_USER.email, password: 'any' });
+    expect(res.status).toBe(409);
+  });
+});
 
 describe('POST /api/auth/login', () => {
   it('returns a token for valid credentials', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'alice@example.com', password: 'password123' });
+    const res = await request(app).post('/api/auth/login').send(TEST_USER);
     expect(res.status).toBe(200);
     expect(res.body.token).toBeDefined();
   });
@@ -24,14 +40,14 @@ describe('POST /api/auth/login', () => {
   it('returns 401 for wrong password', async () => {
     const res = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'alice@example.com', password: 'wrong' });
+      .send({ email: TEST_USER.email, password: 'wrong' });
     expect(res.status).toBe(401);
   });
 
   it('returns 401 for unknown email', async () => {
     const res = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'unknown@example.com', password: 'password123' });
+      .send({ email: 'unknown@example.com', password: TEST_USER.password });
     expect(res.status).toBe(401);
   });
 });
@@ -53,19 +69,10 @@ describe('authenticate middleware', () => {
   });
 
   it('allows access with a valid token', async () => {
-    const token = await getToken();
-    const res = await request(app).get('/api/tasks').set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBe(200);
-  });
-});
-
-describe('authenticated task operations', () => {
-  it('creates a task when authenticated', async () => {
-    const token = await getToken();
+    const { body } = await request(app).post('/api/auth/login').send(TEST_USER);
     const res = await request(app)
-      .post('/api/tasks')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ title: 'Secure task', description: 'Only for logged in users' });
-    expect(res.status).toBe(201);
+      .get('/api/tasks')
+      .set('Authorization', `Bearer ${body.token}`);
+    expect(res.status).toBe(200);
   });
 });
